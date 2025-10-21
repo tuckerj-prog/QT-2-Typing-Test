@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>6th Grade Typing Test — Real-time WPM & Accuracy</title>
+  <style>
+    :root{--bg:#f7fbff;--card:#ffffff;--accent:#3b82f6;--muted:#6b7280;--good:#10b981;--bad:#ef4444}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;line-height:1.35;margin:0;background:linear-gradient(180deg,#eef2ff 0%, #f8fafc 100%);color:#0f172a;padding:28px;display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .container{width:920px;max-width:96%;background:var(--card);border-radius:14px;box-shadow:0 8px 30px rgba(2,6,23,0.08);padding:22px}
+    h1{font-size:20px;margin:0 0 8px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+    .btn.secondary{background:transparent;color:var(--accent);border:2px solid rgba(59,130,246,0.15)}
+    .select{padding:8px 10px;border-radius:8px;border:1px solid #e6eefc}
+    .card{background:linear-gradient(180deg,#ffffff,#fbfdff);border-radius:10px;padding:14px;border:1px solid #eef4ff}
+    .passage{min-height:110px;padding:12px;font-size:18px;border-radius:8px;line-height:1.6}
+    .passage .char{white-space:pre-wrap}
+    .char.correct{background:rgba(16,185,129,0.08);color:inherit}
+    .char.incorrect{background:rgba(239,68,68,0.08);color:inherit;text-decoration:underline wavy rgba(239,68,68,0.8)}
+    .char.current{border-bottom:2px solid var(--accent);padding-bottom:1px}
+    .stats{display:flex;gap:12px;margin-top:12px;align-items:center}
+    .stat{flex:1;min-width:120px;background:rgba(15,23,42,0.02);padding:10px;border-radius:8px;text-align:center}
+    .stat .big{font-size:20px;font-weight:700}
+    .progress{height:10px;background:#eef2ff;border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#60a5fa)}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:13px}
+    .grade{font-weight:800}
+    @media (max-width:720px){.stats{flex-direction:column}.controls{flex-direction:column;align-items:stretch}}
+    textarea#hiddenInput{position:absolute;left:-9999px;top:auto;opacity:0}
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <h1>6th Grade Typing Test</h1>
+    <p class="lead">Type the passage below. Real-time Words Per Minute (WPM) and accuracy will update as you type. Designed for 6th graders — friendly language and short paragraphs.</p>
+
+    <div class="controls">
+      <select id="difficulty" class="select" aria-label="Select passage length">
+        <option value="short">Short (30-40 words)</option>
+        <option value="medium" selected>Medium (50-70 words)</option>
+        <option value="long">Long (100+ words)</option>
+      </select>
+      <button class="btn" id="newTest">New Passage</button>
+      <button class="btn secondary" id="restart">Restart</button>
+      <button class="btn secondary" id="copy">Copy Passage</button>
+      <label style="margin-left:auto;display:flex;gap:8px;align-items:center"><input type="checkbox" id="showErrors" checked/> Highlight errors</label>
+    </div>
+
+    <div class="card">
+      <div id="passage" class="passage" tabindex="0" aria-label="Typing passage"></div>
+      <textarea id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+
+      <div class="stats" style="margin-top:12px">
+        <div class="stat">
+          <div style="color:var(--muted);font-size:12px">WPM</div>
+          <div class="big" id="wpm">0</div>
+          <div style="font-size:12px;color:var(--muted)">real-time</div>
+        </div>
+        <div class="stat">
+          <div style="color:var(--muted);font-size:12px">Accuracy</div>
+          <div class="big" id="accuracy">100%</div>
+          <div style="font-size:12px;color:var(--muted)">correct keystrokes</div>
+        </div>
+        <div class="stat">
+          <div style="color:var(--muted);font-size:12px">Time</div>
+          <div class="big" id="time">0s</div>
+          <div style="font-size:12px;color:var(--muted)">elapsed</div>
+        </div>
+        <div style="flex:1;min-width:160px">
+          <div style="color:var(--muted);font-size:12px;margin-bottom:6px">Progress</div>
+          <div class="progress"><i id="progressBar"></i></div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+        <div style="font-size:13px;color:var(--muted)">Grade: <span id="grade" class="grade">—</span></div>
+        <div style="font-size:13px;color:var(--muted)">Errors: <span id="errors">0</span></div>
+        <div style="margin-left:auto;font-size:13px;color:var(--muted)">Chars typed: <span id="chars">0</span></div>
+      </div>
+
+    </div>
+
+    <div class="footer">
+      <div>Tip: Click the passage area and start typing — the test starts on your first keystroke.</div>
+      <div>Made for educators & students</div>
+    </div>
+  </div>
+
+  <script>
+    // Passages suitable for 6th graders
+    const PASSAGES = {
+      short: [
+        "The school garden had tomatoes, peppers, and bright sunflowers. Each student took turns watering the plants and tracking their growth.",
+        "On Friday we built paper boats and floated them in the stream. We raced two at a time and cheered for the fastest one.",
+        "Maya carried her sketchbook to the park. She drew ducks on the pond and tall oak trees swaying in the wind.",
+        "Our class hamster escaped from its cage once. We laughed when we found it hiding inside a shoe near the door."
+      ],
+      medium: [
+        "During science class we learned about the water cycle. Evaporation lifts water into clouds, and then condensation makes tiny droplets that fall as rain. It was fun to make a mini cloud in a jar.",
+        "Jamie found an old map behind a loose brick in the library. The map showed a hidden garden with a bench and an oak tree where three squirrels always played.",
+        "On Saturday morning the soccer team practiced at the field. The grass was wet with dew, but the players ran drills and took turns shooting goals until the sun dried the field.",
+        "Our teacher read us a story about explorers sailing across the ocean. The sailors faced storms, discovered new islands, and worked together to stay safe on their long journey."
+      ],
+      long: [
+        "A small community theater was preparing a play about friendship and courage. The actors practiced their lines each evening until the stage lights felt like second nature. Parents and neighbors came with homemade cookies, and the whole town cheered when the curtain fell.",
+        "On a windy October morning, the class walked to the nature reserve. We collected leaves, sketched different trees, and learned to identify birds by their calls. The guide explained how every part of the forest works together to keep the ecosystem healthy.",
+        "The city library planned a summer reading contest. Children of all ages signed up, choosing books from mystery to adventure. Each week they wrote summaries of their favorite stories, and the librarians posted stars beside their names. By the end of August, the winners earned gift certificates and everyone celebrated with ice cream.",
+        "At the science fair, groups displayed experiments they had worked on for weeks. One team built a model volcano that erupted with baking soda and vinegar. Another showed a solar-powered car made from recycled materials. Parents and teachers walked from booth to booth, asking questions and cheering for every project."
+      ]
+    };
+
+    // Elements
+    const passageEl = document.getElementById('passage');
+    const hiddenInput = document.getElementById('hiddenInput');
+    const wpmEl = document.getElementById('wpm');
+    const accuracyEl = document.getElementById('accuracy');
+    const timeEl = document.getElementById('time');
+    const progressBar = document.getElementById('progressBar');
+    const difficultyEl = document.getElementById('difficulty');
+    const newTestBtn = document.getElementById('newTest');
+    const restartBtn = document.getElementById('restart');
+    const copyBtn = document.getElementById('copy');
+    const showErrorsCheckbox = document.getElementById('showErrors');
+    const gradeEl = document.getElementById('grade');
+    const errorsEl = document.getElementById('errors');
+    const charsEl = document.getElementById('chars');
+
+    let target = '';
+    let chars = [];
+    let start = null;
+    let timerInterval = null;
+    let typed = '';
+    let correctKeystrokes = 0;
+    let totalKeystrokes = 0;
+    let finished = false;
+
+    function pickPassage(){
+      const d = difficultyEl.value;
+      const list = PASSAGES[d];
+      const p = list[Math.floor(Math.random()*list.length)];
+      return p;
+    }
+
+    function renderPassage(){
+      passageEl.innerHTML = '';
+      chars = Array.from(target);
+      chars.forEach((ch,i)=>{
+        const span = document.createElement('span');
+        span.className = 'char';
+        span.dataset.index = i;
+        span.textContent = ch;
+        passageEl.appendChild(span);
+      });
+      markCurrent(0);
+    }
+
+    function markCurrent(index){
+      Array.from(passageEl.children).forEach((el)=>el.classList.remove('current'));
+      const el = passageEl.children[index];
+      if(el) el.classList.add('current');
+    }
+
+    function startTimer(){
+      if(start) return;
+      start = Date.now();
+      timerInterval = setInterval(updateStats,200);
+    }
+
+    function stopTimer(){
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    function resetStats(){
+      start = null;typed='';correctKeystrokes=0;totalKeystrokes=0;finished=false;
+      updateDisplay();
+    }
+
+    function updateStats(){
+      if (finished) return; // Don't update once finished
+      const elapsedMs = start ? Date.now()-start : 0;
+      const elapsedSec = Math.floor(elapsedMs/1000);
+      timeEl.textContent = elapsedSec + 's';
+
+      const minutes = (elapsedMs/60000) || 0.00001;
+      const wpm = Math.round((correctKeystrokes/5)/minutes) || 0;
+      wpmEl.textContent = isFinite(wpm) ? wpm : 0;
+
+      const acc = totalKeystrokes === 0 ? 100 : Math.max(0,Math.round((correctKeystrokes/totalKeystrokes)*100));
+      accuracyEl.textContent = acc + '%';
+
+      const progress = Math.min(100, Math.round((typed.length / chars.length) * 100));
+      progressBar.style.width = progress + '%';
+
+      gradeEl.textContent = gradeFromStats(wpm, acc);
+
+      errorsEl.textContent = Math.max(0, totalKeystrokes - correctKeystrokes);
+      charsEl.textContent = totalKeystrokes;
+    }
+
+    function gradeFromStats(wpm, acc){
+      if(!finished){
+        if(acc >= 95 && wpm >= 35) return 'A';
+        if(acc >= 90 && wpm >= 25) return 'B';
+        if(acc >= 80 && wpm >= 20) return 'C';
+        return 'D';
+      }
+      if(acc >= 97 && wpm >= 40) return 'A+';
+      if(acc >= 95 && wpm >= 35) return 'A';
+      if(acc >= 90 && wpm >= 30) return 'B';
+      if(acc >= 85 && wpm >= 25) return 'C';
+      if(acc >= 75 && wpm >= 20) return 'D';
+      return 'F';
+    }
+
+    function updateDisplay(){
+      const showErrors = showErrorsCheckbox.checked;
+      const typedArr = Array.from(typed);
+      let cCorrect=0;
+      Array.from(passageEl.children).forEach((span,i)=>{
+        span.classList.remove('correct','incorrect');
+        const t = typedArr[i];
+        if(typeof t === 'undefined') return;
+        if(t === span.textContent){
+          span.classList.add('correct');
+          cCorrect++;
+        } else {
+          if(showErrors) span.classList.add('incorrect');
+        }
+      });
+      markCurrent(typed.length);
+
+      correctKeystrokes = cCorrect;
+      totalKeystrokes = typed.length;
+      updateStats();
+    }
+
+    function finishTest(){
+      finished = true;
+      stopTimer();
+      updateStats();
+      gradeEl.classList.add('flash');
+    }
+
+    function newTest(){
+      target = pickPassage();
+      renderPassage();
+      hiddenInput.value = '';
+      resetStats();
+      progressBar.style.width = '0%';
+      accuracyEl.textContent = '100%';
+      wpmEl.textContent = '0';
+      timeEl.textContent = '0s';
+      gradeEl.textContent = '—';
+    }
+
+    passageEl.addEventListener('click', ()=>{
+      hiddenInput.focus();
+    });
+
+    passageEl.addEventListener('keydown', (e)=>{
+      hiddenInput.focus();
+    });
+
+    hiddenInput.addEventListener('input', (e)=>{
+      if(finished) return;
+      const value = hiddenInput.value.replace(/\r/g,'');
+      if(!start && value.length>0) startTimer();
+      if(value.length > target.length) {
+        hiddenInput.value = value.slice(0,target.length);
+      }
+
+      typed = hiddenInput.value;
+      updateDisplay();
+
+      if(typed === target){
+        finishTest();
+      }
+    });
+
+    hiddenInput.addEventListener('keydown', (e)=>{
+      if(e.key === 'Tab') e.preventDefault();
+    });
+
+    newTestBtn.addEventListener('click', ()=>{ newTest(); hiddenInput.focus(); });
+    restartBtn.addEventListener('click', ()=>{ hiddenInput.value=''; typed=''; resetStats(); renderPassage(); hiddenInput.focus(); });
+    copyBtn.addEventListener('click', ()=>{navigator.clipboard.writeText(target).then(()=>{copyBtn.textContent='Copied!'; setTimeout(()=>copyBtn.textContent='Copy Passage',1200)}).catch(()=>{});});
+
+    difficultyEl.addEventListener('change', ()=>{ newTest(); });
+
+    document.addEventListener('keydown', (e)=>{
+      if(e.ctrlKey && e.key === 'Enter'){
+        finishTest();
+      }
+    });
+
+    newTest();
+
+    passageEl.addEventListener('focus', ()=>hiddenInput.focus());
+    hiddenInput.setAttribute('aria-label','Type here to start the test');
+  </script>
+</body
